@@ -16,11 +16,12 @@ import { nl } from "./locales/nl";
 import { fa } from "./locales/fa";
 import { pl } from "./locales/pl";
 import { he } from "./locales/he";
+import { vi } from "./locales/vi";
 
 // Placeholders use `{name}` and are filled by `translate()` in ./index.tsx.
 // Backend-side strings (tray menu, native toasts) live in src-tauri/src/i18n.rs.
 
-export type Lang = "fr" | "en" | "es" | "ar" | "de" | "tr" | "ja" | "pt" | "it" | "ru" | "ko" | "zh" | "nl" | "fa" | "uk" | "pl" | "he";
+export type Lang = "fr" | "en" | "es" | "ar" | "de" | "tr" | "ja" | "pt" | "it" | "ru" | "ko" | "zh" | "nl" | "fa" | "uk" | "pl" | "he" | "vi";
 
 export const LANGUAGES: Array<{ id: Lang; label: string; locale: string }> = [
   { id: "fr", label: "Français", locale: "fr-FR" },
@@ -41,6 +42,7 @@ export const LANGUAGES: Array<{ id: Lang; label: string; locale: string }> = [
   { id: "fa", label: "فارسی", locale: "fa-IR-u-ca-gregory" },
   { id: "pl", label: "Polski", locale: "pl-PL" },
   { id: "he", label: "עברית", locale: "he-IL" },
+  { id: "vi", label: "Tiếng Việt", locale: "vi-VN" },
 ];
 
 export const DEFAULT_LANG: Lang = "fr";
@@ -2238,4 +2240,4 @@ const fr: Dictionary = {
   "island.usbRemoved": "Clé USB retirée",
 };
 
-export const TRANSLATIONS: Record<Lang, Dictionary> = { en, fr, es, de, tr, ar, ja, pt, it, ru, ko, zh, nl, fa, uk, pl, he };
+export const TRANSLATIONS: Record<Lang, Dictionary> = { en, fr, es, de, tr, ar, ja, pt, it, ru, ko, zh, nl, fa, uk, pl, he, vi };
