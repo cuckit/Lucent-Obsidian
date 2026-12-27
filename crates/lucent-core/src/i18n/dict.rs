@@ -89,6 +89,7 @@ fn source(lang: Lang) -> (&'static str, &'static str) {
         Lang::Uk => (include_str!("../../i18n/locales/uk.ts"), "= {"),
         Lang::Pl => (include_str!("../../i18n/locales/pl.ts"), "= {"),
         Lang::He => (include_str!("../../i18n/locales/he.ts"), "= {"),
+        Lang::Vi => (include_str!("../../i18n/locales/vi.ts"), "= {"),
     }
 }
 
@@ -495,7 +496,7 @@ pub const NATIVE: &[(&str, &str, &str)] = &[
 
 /// Values are leaked: a dictionary lives for the whole process (one per language used, about 100 KB).
 fn dictionary(lang: Lang) -> &'static Dict {
-    static DICTS: [OnceLock<Dict>; 17] = [const { OnceLock::new() }; 17];
+    static DICTS: [OnceLock<Dict>; 18] = [const { OnceLock::new() }; 18];
     DICTS[lang as usize].get_or_init(|| {
         let (src, start) = source(lang);
         let mut d: Dict = pairs(src, start).into_iter().map(|(k, v)| (&*Box::leak(k.into_boxed_str()), &*Box::leak(unescape(&v).into_boxed_str()))).collect();
@@ -514,7 +515,7 @@ fn dictionary(lang: Lang) -> &'static Dict {
 /// line per English text (English while a line is missing).
 pub fn bi(lang: Lang, fr: &'static str, en: &'static str) -> &'static str {
     static TABLE: OnceLock<HashMap<&str, Vec<&str>>> = OnceLock::new();
-    const COLUMNS: [Lang; 15] = [Lang::Es, Lang::De, Lang::Tr, Lang::Ar, Lang::Ja, Lang::Pt, Lang::It, Lang::Ru, Lang::Ko, Lang::Zh, Lang::Nl, Lang::Fa, Lang::Uk, Lang::Pl, Lang::He];
+    const COLUMNS: [Lang; 16] = [Lang::Es, Lang::De, Lang::Tr, Lang::Ar, Lang::Ja, Lang::Pt, Lang::It, Lang::Ru, Lang::Ko, Lang::Zh, Lang::Nl, Lang::Fa, Lang::Uk, Lang::Pl, Lang::He, Lang::Vi];
     let Some(col) = COLUMNS.iter().position(|&l| l == lang) else { return if lang == Lang::Fr { fr } else { en } };
     let table = TABLE.get_or_init(|| NATIVE_TABLE.lines().skip(1).map(|l| l.split('|')).filter_map(|mut f| Some((f.next()?, f.collect()))).collect());
     table.get(en).and_then(|row| row.get(col)).copied().unwrap_or(en)
@@ -551,13 +552,13 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for line in NATIVE_TABLE.lines() {
             let row: Vec<&str> = line.split('|').collect();
-            assert!(row.len() == 16 && row.iter().all(|c| !c.trim().is_empty() && braces(c) == braces(row[0])), "{line}");
+            assert!(row.len() == 17 && row.iter().all(|c| !c.trim().is_empty() && braces(c) == braces(row[0])), "{line}");
             assert!(seen.insert(row[0]), "twice: {}", row[0]);
         }
         for (key, en, _) in NATIVE {
             assert!(seen.contains(en), "{key} is not in native.txt");
         }
-        assert_eq!((bi(Lang::De, "Musique", "Music"), bi(Lang::Nl, "Musique", "Music"), bi(Lang::Fr, "Musique", "Music")), ("Musik", "Muziek", "Musique"));
+        assert_eq!((bi(Lang::De, "Musique", "Music"), bi(Lang::Nl, "Musique", "Music"), bi(Lang::Fr, "Musique", "Music"), bi(Lang::Vi, "Musique", "Music")), ("Musik", "Muziek", "Musique", "Âm nhạc"));
     }
 
     #[test]
@@ -575,7 +576,7 @@ mod tests {
     fn the_ai_chat_description_and_minimax_hints_are_translated_in_every_language() {
         // v3.0.25: `chat.none` sends the user to Settings › AI Chat (which lists every CHAT_AI); the MiniMax connect
         // step and the AI Chat settings action still need their own wording in every language.
-        for code in ["en", "fr", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "ko", "zh", "nl", "fa", "uk", "pl", "he"] {
+        for code in ["en", "fr", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "ko", "zh", "nl", "fa", "uk", "pl", "he", "vi"] {
             let lang = Lang::parse(code);
             assert!(ui(lang, "widget.ai-chat.desc").contains("MiniMax"), "{code}: ai-chat description does not name MiniMax");
             assert!(ui(lang, "chat.none") != "chat.none" && !ui(lang, "chat.none").is_empty(), "{code}: chat.none missing");
