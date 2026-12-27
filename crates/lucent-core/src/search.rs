@@ -14,20 +14,24 @@ pub fn fold(text: &str) -> String {
         .flat_map(char::to_lowercase)
         .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
         .map(|c| match c {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą'
+            | 'ạ' | 'ả' | 'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => 'a',
             'ç' | 'ć' | 'č' => 'c',
-            'ď' => 'd',
-            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
+            'ď' | 'đ' => 'd',
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě'
+            | 'ẹ' | 'ẻ' | 'ẽ' | 'ế' | 'ề' | 'ể' | 'ễ' | 'ệ' => 'e',
             'ğ' => 'g',
-            'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' | 'ı' => 'i',
+            'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' | 'ı' | 'ỉ' | 'ị' => 'i',
             'ľ' | 'ł' => 'l',
             'ñ' | 'ń' | 'ň' => 'n',
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ō' | 'ő' => 'o',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ō' | 'ő' | 'ơ'
+            | 'ọ' | 'ỏ' | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ' | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => 'o',
             'ř' | 'ŕ' => 'r',
             'ś' | 'š' | 'ş' => 's',
             'ť' | 'ţ' => 't',
-            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => 'u',
-            'ý' | 'ÿ' => 'y',
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' | 'ư'
+            | 'ụ' | 'ủ' | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' => 'u',
+            'ý' | 'ÿ' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' => 'y',
             'ź' | 'ż' | 'ž' => 'z',
             c => c,
         })
@@ -38,45 +42,45 @@ const STOP: &str = "le la les l un une des de du d a au aux et ou en dans sur po
 
 /// Each group: words that mean the same thing here. Folded, singular. Same groups, same order as smartSearch.ts.
 const GROUPS: &[&str] = &[
-    "cacher masquer disparaitre invisible hide hidden autohide auto retirer replier enlever effacer glisser vanish disappear collapse",
-    "barre dock bar taskbar capsule pill tache panneau panel menu",
-    "musique media lecteur chanson son music song player spotify liner pochette cover titre morceau track album artiste artist playlist lecture play pause suivant precedent next previous",
-    "transparent transparence translucide clair verre glass frost givre flou blur opacite opacity liquide liquid vitre see through",
-    "couleur teinte tint accent color colour ambiance nuance palette rouge bleu vert violet rose orange red blue green purple pink",
-    "theme sombre dark noir black blanc white light mode style apparence appearance look design oled nuit night jour day",
-    "demarrage demarrer lancer startup login boot session allumage ouverture automatique launch start autostart",
-    "langue language francais anglais french english traduction translate arabe espagnol allemand lang",
-    "taille hauteur grand petit grandeur size height big small large agrandir retrecir dimension epaisseur zoom",
-    "position haut bas gauche droite top bottom left right bord edge cote side emplacement placer deplacer move ecran moniteur screen monitor",
-    "pleinecran plein jeu game fullscreen film video gaming jouer",
-    "notification dnd deranger silence toast alerte alert rappel reminder focus concentration muet notif",
-    "animation genie minimiser reduire minimize effet effect transition fenetre window anime",
-    "usb cle disque eject ejecter drive stick peripherique device externe external stockage storage",
-    "meteo weather temps temperature pluie soleil sun rain ville city climat prevision forecast lever coucher sunrise sunset",
-    "calendrier agenda evenement reunion meeting calendar rendezvous event planning ics outlook google jour",
-    "ia ai claude chatgpt gemini quota usage limite limit openai anthropic deepseek grok glm minimax mplan token credit",
-    "cpu processeur ram memoire gpu performance systeme system monitor moniteur carte graphique vram coeur core charge load utilisation ressource resource",
-    "pressepapiers presse papiers clipboard copier coller copy paste historique history copie",
-    "priere prayer mawaqit salat adhan mosquee mosque islam iqama fajr maghrib",
-    "volume audio sound hautparleur speaker micro microphone casque headphone sortie output mixeur mixer bruit",
-    "image gif photo banniere banner cadre frame picture fond wallpaper discord webp png",
-    "arrondi coin rayon radius corner rond round courbe",
-    "horloge heure clock time date montre minuteur timer chrono pomodoro compte countdown",
-    "batterie battery charge energie power alimentation autonomie pile",
-    "reseau wifi internet network ethernet connexion connection debit vitesse speed bluetooth vpn",
-    "luminosite brightness lumiere eclairage sombre clarte",
-    "application app logiciel programme icone icon epingle pin raccourci lanceur launcher ouvrir open",
-    "restaurer restore reparer windows remettre retablir reset reinitialiser defaut default repair",
-    "quitter fermer close quit exit arreter stop tuer kill",
-    "bureau desktop fond afficher show windows",
-    "recherche chercher trouver search find rechercher",
-    "tache todo liste list note memo checklist rappel",
-    "compte account connexion login signin identifiant cle key api token mot passe password",
-    "argent revenu revenue money vente sale stripe paiement payment abonnement subscription budget euro dollar prix price",
-    "social youtube instagram tiktok twitter github abonne follower vue view gmail mail email leetcode",
-    "mise jour update version nouveau new telecharger download",
-    "raccourci clavier keyboard shortcut hotkey touche key",
-    "automatisation automation regle rule auto seuil threshold",
+    "cacher masquer disparaitre invisible hide hidden autohide auto retirer replier enlever effacer glisser vanish disappear collapse an tu",
+    "barre dock bar taskbar capsule pill tache panneau panel menu thanh",
+    "musique media lecteur chanson son music song player spotify liner pochette cover titre morceau track album artiste artist playlist lecture play pause suivant precedent next previous nhac am",
+    "transparent transparence translucide clair verre glass frost givre flou blur opacite opacity liquide liquid vitre see through kinh trong mo",
+    "couleur teinte tint accent color colour ambiance nuance palette rouge bleu vert violet rose orange red blue green purple pink mau",
+    "theme sombre dark noir black blanc white light mode style apparence appearance look design oled nuit night jour day giao dien toi sang chu de",
+    "demarrage demarrer lancer startup login boot session allumage ouverture automatique launch start autostart khoi dong",
+    "langue language francais anglais french english traduction translate arabe espagnol allemand lang ngon ngu viet tieng",
+    "taille hauteur grand petit grandeur size height big small large agrandir retrecir dimension epaisseur zoom kich thuoc cao",
+    "position haut bas gauche droite top bottom left right bord edge cote side emplacement placer deplacer move ecran moniteur screen monitor vi tri man hinh",
+    "pleinecran plein jeu game fullscreen film video gaming jouer tro choi toan",
+    "notification dnd deranger silence toast alerte alert rappel reminder focus concentration muet notif thong bao tap trung",
+    "animation genie minimiser reduire minimize effet effect transition fenetre window anime hieu ung cua so",
+    "usb cle disque eject ejecter drive stick peripherique device externe external stockage storage o dia",
+    "meteo weather temps temperature pluie soleil sun rain ville city climat prevision forecast lever coucher sunrise sunset thoi tiet nhiet do",
+    "calendrier agenda evenement reunion meeting calendar rendezvous event planning ics outlook google jour lich su kien",
+    "ia ai claude chatgpt gemini quota usage limite limit openai anthropic deepseek grok glm minimax mplan token credit han muc",
+    "cpu processeur ram memoire gpu performance systeme system monitor moniteur carte graphique vram coeur core charge load utilisation ressource resource bo nho",
+    "pressepapiers presse papiers clipboard copier coller copy paste historique history copie bang tam sao chep dan",
+    "priere prayer mawaqit salat adhan mosquee mosque islam iqama fajr maghrib cau nguyen",
+    "volume audio sound hautparleur speaker micro microphone casque headphone sortie output mixeur mixer bruit am luong loa mic",
+    "image gif photo banniere banner cadre frame picture fond wallpaper discord webp png hinh anh nen",
+    "arrondi coin rayon radius corner rond round courbe bo goc",
+    "horloge heure clock time date montre minuteur timer chrono pomodoro compte countdown dong ho gio ngay",
+    "batterie battery charge energie power alimentation autonomie pile pin sac nguon",
+    "reseau wifi internet network ethernet connexion connection debit vitesse speed bluetooth vpn mang ket noi",
+    "luminosite brightness lumiere eclairage sombre clarte do sang",
+    "application app logiciel programme icone icon epingle pin raccourci lanceur launcher ouvrir open ung dung bieu tuong ghim",
+    "restaurer restore reparer windows remettre retablir reset reinitialiser defaut default repair khoi phuc dat lai",
+    "quitter fermer close quit exit arreter stop tuer kill thoat dong",
+    "bureau desktop fond afficher show windows man hinh nen",
+    "recherche chercher trouver search find rechercher tim kiem",
+    "tache todo liste list note memo checklist rappel ghi chu viec",
+    "compte account connexion login signin identifiant cle key api token mot passe password tai khoan dang nhap khoa",
+    "argent revenu revenue money vente sale stripe paiement payment abonnement subscription budget euro dollar prix price doanh thu tien",
+    "social youtube instagram tiktok twitter github abonne follower vue view gmail mail email leetcode mang xa hoi",
+    "mise jour update version nouveau new telecharger download cap nhat phien ban",
+    "raccourci clavier keyboard shortcut hotkey touche key phim tat ban phim",
+    "automatisation automation regle rule auto seuil threshold tu dong",
 ];
 
 /// Word -> every word sharing a group with it (« cle » is both a USB stick and an API key).
@@ -245,6 +249,9 @@ mod tests {
         assert!(score("disparaisse", &["Masquer le dock"]) > 0, "conjugation finds its group");
         assert!(score("погода", &["Погода на неделю"]) > 0 && score("天气", &["天气预报"]) > 0, "non-Latin words");
         assert_eq!(fold("İstanbul Ünlü"), "istanbul unlu");
+        assert_eq!(fold("Đồng hồ Tiếng Việt Ước Ắt"), "dong ho tieng viet uoc at");
+        assert!(score("dong ho", &["Đồng hồ"]) > 0);
+        assert!(score("ngon ngu", &["Tiếng Việt", "Ngôn ngữ"]) > 0);
     }
 
     #[test]
