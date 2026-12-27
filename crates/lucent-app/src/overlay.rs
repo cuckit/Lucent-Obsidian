@@ -395,7 +395,21 @@ pub fn clipboard_text() -> Option<String> {
     use windows::Win32::System::Memory::{GlobalLock, GlobalUnlock};
     use windows::Win32::System::Ole::CF_UNICODETEXT;
     unsafe {
-        OpenClipboard(None).ok()?;
+        // Retry briefly: IME clipboard modes (UniKey / EVKey) and Lucent's own clipboard listener
+        // can contend on OpenClipboard for a millisecond right when Shift+Insert / Ctrl+V fires.
+        let mut opened = false;
+        for attempt in 0..4 {
+            if OpenClipboard(None).is_ok() {
+                opened = true;
+                break;
+            }
+            if attempt < 3 {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        }
+        if !opened {
+            return None;
+        }
         let text = GetClipboardData(u32::from(CF_UNICODETEXT.0)).ok().and_then(|h| {
             let g = HGLOBAL(h.0);
             let p = GlobalLock(g) as *const u16;

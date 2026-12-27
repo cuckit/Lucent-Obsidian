@@ -852,6 +852,8 @@ struct Bar {
     focus_at: Option<Instant>,
     /// WS_EX_NOACTIVATE is off for a keyboard flyout.
     focused: bool,
+    /// Last physical IME cursor rect sent to Windows (`set_ime_cursor_area`).
+    last_ime_rect: Option<[i32; 4]>,
     /// Explorer drops are accepted (a File Shelf is on this dock).
     accepts_files: bool,
     /// The GPU side changed (capture, icon, picture, size): present even if the scene is the same.
@@ -1367,6 +1369,17 @@ impl Bar {
             self.shared.keyboard.store(frame.focus, Ordering::Relaxed);
             overlay::set_focusable(self.hwnd, frame.focus);
             self.focus_at = frame.focus.then(Instant::now);
+            if !frame.focus {
+                self.last_ime_rect = None;
+            }
+        }
+        if let Some([x, y, w, h]) = frame.ime_rect.filter(|_| frame.focus) {
+            let (sx, sy) = (self.scale * self.squeeze, self.scale);
+            let rect = [(x as f64 * sx).round() as i32, (y as f64 * sy).round() as i32, (w as f64 * sx).round().max(1.0) as i32, (h as f64 * sy).round().max(1.0) as i32];
+            if self.last_ime_rect != Some(rect) {
+                self.last_ime_rect = Some(rect);
+                self.window.set_ime_cursor_area(PhysicalPosition::new(rect[0], rect[1]), PhysicalSize::new(rect[2] as u32, rect[3] as u32));
+            }
         }
         // Start opened with the Windows key: Windows can give the front back to the previous window a moment later,
         // which then beeps at every key typed in the search.
@@ -2073,8 +2086,7 @@ impl App {
             .with_drag_and_drop(false)
             .with_class_name("LucentObsidianDock");
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("create_window: {e}"))?);
-        // Chinese / Japanese / Korean input methods hand their text over as IME commits (`Ime::Commit`).
-        // shortcut: the candidate list opens at the window's corner; call set_ime_cursor_area if users ask for it at the caret.
+        // Vietnamese Telex/VNI and CJK input methods hand text over via IME preedit & commit events.
         window.set_ime_allowed(true);
         let RawWindowHandle::Win32(handle) = window.window_handle().map_err(|e| e.to_string())?.as_raw() else {
             return Err("not a Win32 window".into());
@@ -2165,6 +2177,7 @@ impl App {
             cover_at: Instant::now(),
             base,
             focused: false,
+            last_ime_rect: None,
             focus_at: None,
             accepts_files: false,
             dirty: true,
@@ -3453,6 +3466,8 @@ impl App {
         let redraw = matches!(event, WindowEvent::RedrawRequested);
         match &event {
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::Focused(false) => self.mods = ModifiersState::empty(),
+            WindowEvent::Ime(ime) => return self.pinned[k].ime(ime),
             WindowEvent::KeyboardInput { event: key, .. } if key.state == ElementState::Pressed => return self.pinned[k].key(key_in(key, self.mods)),
             _ => {}
         }
@@ -3604,6 +3619,11 @@ impl App {
                 return;
             }
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::Focused(false) => {
+                self.mods = ModifiersState::empty();
+                p.window_event(&event, None);
+                return;
+            }
             WindowEvent::RedrawRequested => {}
             WindowEvent::KeyboardInput { event: k, .. } => {
                 let key = (k.state == ElementState::Pressed).then(|| key_in(k, self.mods)).flatten();
@@ -3765,6 +3785,11 @@ impl App {
                 return;
             }
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::Focused(false) => {
+                self.mods = ModifiersState::empty();
+                p.window_event(&event, None);
+                return;
+            }
             WindowEvent::RedrawRequested => {}
             WindowEvent::KeyboardInput { event: k, .. } => {
                 let key = (k.state == ElementState::Pressed).then(|| key_in(k, self.mods)).flatten();
@@ -4318,6 +4343,11 @@ impl App {
                 return;
             }
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::Focused(false) => {
+                self.mods = ModifiersState::empty();
+                w.window_event(&event, None);
+                return;
+            }
             WindowEvent::RedrawRequested => {}
             WindowEvent::KeyboardInput { event: k, .. } => {
                 let key = (k.state == ElementState::Pressed).then(|| key_in(k, self.mods)).flatten();
@@ -5517,7 +5547,20 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) => {
                 let bar = &mut self.bars[i];
-                bar.dock.key_input(KeyIn::Text(text));
+                bar.dock.ime_clear();
+                if !text.is_empty() {
+                    bar.dock.key_input(KeyIn::Text(text));
+                }
+                bar.redraw();
+            }
+            WindowEvent::Ime(winit::event::Ime::Preedit(text, cursor)) => {
+                let bar = &mut self.bars[i];
+                bar.dock.ime_preedit(text, cursor);
+                bar.redraw();
+            }
+            WindowEvent::Ime(winit::event::Ime::Disabled) => {
+                let bar = &mut self.bars[i];
+                bar.dock.ime_clear();
                 bar.redraw();
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
@@ -5529,7 +5572,9 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             WindowEvent::Focused(false) => {
+                self.mods = ModifiersState::empty();
                 let bar = &mut self.bars[i];
+                bar.dock.ime_clear();
                 if bar.dock.focus_lost() {
                     bar.redraw();
                 }
@@ -5897,16 +5942,26 @@ fn key_in(event: &winit::event::KeyEvent, mods: ModifiersState) -> Option<KeyIn>
         WKey::Named(NamedKey::PageUp) => Some(KeyIn::PageUp),
         WKey::Named(NamedKey::PageDown) => Some(KeyIn::PageDown),
         WKey::Named(NamedKey::Home) => Some(KeyIn::Home),
+        WKey::Named(NamedKey::Insert) if shift && !ctrl && !mods.alt_key() => overlay::clipboard_text().map(|t| KeyIn::Text(t.replace(['\r', '\n'], " "))),
         WKey::Named(NamedKey::Tab) if mods.shift_key() => Some(KeyIn::BackTab),
         WKey::Named(NamedKey::Tab) => Some(KeyIn::Tab),
-        WKey::Character(c) if mods.control_key() => match c.to_ascii_lowercase().as_str() {
+        WKey::Character(c) if ctrl => match c.to_ascii_lowercase().as_str() {
             "v" => overlay::clipboard_text().map(|t| KeyIn::Text(t.replace(['\r', '\n'], " "))),
             "a" => Some(KeyIn::SelectAll),
             "c" => Some(KeyIn::Copy),
             "x" => Some(KeyIn::Cut),
             _ => None,
         },
-        _ => event.text.as_ref().filter(|t| !t.chars().any(char::is_control)).map(|t| KeyIn::Text(t.to_string())),
+        _ => event
+            .text
+            .as_deref()
+            .or_else(|| match &event.logical_key {
+                // Resilience for third-party injectors (UniKey / EVKey VK_PACKET) if `text` is absent.
+                WKey::Character(c) if !ctrl && !mods.super_key() => Some(c.as_str()),
+                _ => None,
+            })
+            .filter(|t| !t.is_empty() && !t.chars().any(char::is_control))
+            .map(|t| KeyIn::Text(t.to_string())),
     }
 }
 

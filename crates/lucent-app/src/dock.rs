@@ -448,6 +448,8 @@ pub struct Frame {
     pub acts: Vec<Act>,
     /// A widget flyout takes the keyboard (search).
     pub focus: bool,
+    /// Focused text caret rect (window CSS px) for Windows IME cursor placement.
+    pub ime_rect: Option<[f32; 4]>,
     /// Icon keys widgets showed that no layer holds yet: main.rs loads them like app icons.
     pub load_icons: Vec<String>,
     /// Pictures (key, source) widgets showed that no layer holds yet.
@@ -1100,8 +1102,19 @@ impl Dock {
         self.widgets.input.keys.push(k);
     }
 
+    /// Active IME preedit text (Windows Vietnamese Telex/VNI, CJK).
+    pub fn ime_preedit(&mut self, text: String, cursor: Option<(usize, usize)>) {
+        self.widgets.input.set_preedit(text, cursor);
+    }
+
+    /// Clear any in-flight IME composition state.
+    pub fn ime_clear(&mut self) {
+        self.widgets.input.clear_preedit();
+    }
+
     /// The dock lost the keyboard (a click elsewhere): a focus-taking flyout closes.
     pub fn focus_lost(&mut self) -> bool {
+        self.widgets.input.clear_preedit();
         self.widgets.wants_focus() && self.widgets.close()
     }
 
@@ -2448,6 +2461,7 @@ impl Dock {
             moving = true;
         }
         self.reserve_popup_space();
+        let ime_rect = self.widgets.input.ime_rect.and_then(|r| self.to_window(r));
         self.widgets.end_frame();
         self.paint_sbars(&mut p);
         match self.strip_window(0) {
@@ -2521,7 +2535,7 @@ impl Dock {
         // A menu over a flyout is opaque (`paint_menu`): no glass of its own.
         let menu = menu_card.filter(|_| self.widgets.flyout.is_none());
         let cards = self.widgets.card.into_iter().chain(menu).filter_map(|c| Some(widgets::ui::Card { rect: self.to_window(c.rect)?, full: self.to_window(c.full)?, alpha: c.alpha * fade, ..c })).collect();
-        Frame { cards, pill: self.screen_pill(), hover: if self.side() { Hover::default() } else { self.hover() }, quads, texts, over, moving, wake: if moving { None } else { wake }, acts, focus, load_icons, load_pictures }
+        Frame { cards, pill: self.screen_pill(), hover: if self.side() { Hover::default() } else { self.hover() }, quads, texts, over, moving, wake: if moving { None } else { wake }, acts, focus, ime_rect, load_icons, load_pictures }
     }
 
     fn pressed(&self, key: &Key) -> bool {

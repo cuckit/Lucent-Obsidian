@@ -248,6 +248,7 @@ fn tray_size_text(lang: Lang, which: usize) -> &'static str {
         Lang::Nl => ["Grootte verborgen pictogrammen", "Klein", "Normaal", "Groot"],
         Lang::Fa => ["اندازهٔ آیکون‌های مخفی", "کوچک", "متوسط", "بزرگ"],
         Lang::Pl => ["Rozmiar ukrytych ikon", "Mały", "Średni", "Duży"],
+        Lang::Vi => ["Kích thước biểu tượng ẩn", "Nhỏ", "Vừa", "Lớn"],
         _ => ["Hidden icons size", "Small", "Medium", "Large"],
     };
     t[which]
@@ -272,6 +273,7 @@ fn screens_text(lang: Lang, which: usize) -> &'static str {
         Lang::Fa => ["نوار برای هر صفحه", "نواری متفاوت روی هر صفحه", "همهٔ نوارها", "صفحه"],
         Lang::Pl => ["Paski na ekran", "Inny pasek na każdym ekranie", "Wszystkie paski", "Ekran"],
         Lang::He => ["סרגל לכל מסך", "סרגל אחר בכל מסך", "כל הסרגלים", "מסך"],
+        Lang::Vi => ["Thanh theo màn hình", "Thanh riêng trên mỗi màn hình", "Tất cả thanh", "Màn hình"],
         _ => ["Bars per screen", "A different bar on each screen", "All bars", "Screen"],
     };
     t[which]
@@ -297,6 +299,7 @@ fn discord_label(lang: Lang) -> &'static str {
         Lang::Fa => "دیسکورد · همهٔ تصاویر پس‌زمینهٔ ویدیو",
         Lang::Pl => "Discord · wszystkie tapety z filmu",
         Lang::He => "Discord · כל הרקעים מהסרטון",
+        Lang::Vi => "Discord · tất cả hình nền từ video",
     }
 }
 
@@ -711,7 +714,7 @@ fn pct(lang: Lang, v: f64) -> String {
     format::percent(lang, v * 100.0)
 }
 
-const LANG_CODES: [&str; 17] = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "uk", "ko", "zh", "nl", "fa", "pl", "he"];
+const LANG_CODES: [&str; 18] = ["fr", "en", "es", "de", "tr", "ar", "ja", "pt", "it", "ru", "uk", "ko", "zh", "nl", "fa", "pl", "he", "vi"];
 
 /// Each language in its own name (`LANGUAGES` in translations.ts).
 fn lang_name(code: &str) -> &'static str {
@@ -733,6 +736,7 @@ fn lang_name(code: &str) -> &'static str {
         "fa" => "فارسی",
         "pl" => "Polski",
         "he" => "עברית",
+        "vi" => "Tiếng Việt",
         _ => "",
     }
 }

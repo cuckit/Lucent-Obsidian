@@ -90,6 +90,8 @@ pub struct Panel {
     lum: f32,
     /// Deep matte frost over the live desktop (Settings, System Settings style): heavy blur, no lens refraction.
     pub matte: bool,
+    /// Last physical IME cursor rect sent to Windows (`set_ime_cursor_area`).
+    last_ime_rect: Option<[i32; 4]>,
     /// The next frame goes to this picture (`shots_of_the_notch`).
     #[cfg(test)]
     pub shot: Option<std::path::PathBuf>,
@@ -111,8 +113,7 @@ impl Panel {
         use winit::platform::windows::WindowAttributesExtWindows;
         let attrs = attrs.with_no_redirection_bitmap(true).with_skip_taskbar(true).with_undecorated_shadow(false).with_drag_and_drop(false).with_class_name(class);
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("create_window: {e}"))?);
-        // Chinese / Japanese / Korean input methods hand their text over as IME commits (`Ime::Commit`).
-        // shortcut: the candidate list opens at the window's corner; call set_ime_cursor_area if users ask for it at the caret.
+        // Vietnamese Telex/VNI and CJK input methods hand text over via IME preedit & commit events.
         window.set_ime_allowed(true);
         let RawWindowHandle::Win32(handle) = window.window_handle().map_err(|e| e.to_string())?.as_raw() else {
             return Err("not a Win32 window".into());
@@ -135,6 +136,7 @@ impl Panel {
         let renderer = GlassRenderer::new(&gpu, surface, 64, 64, lang.code())?;
         let mut panel = Panel {
             matte: false,
+            last_ime_rect: None,
             #[cfg(test)]
             shot: None,
             scale: window.scale_factor(),
@@ -383,6 +385,7 @@ impl Panel {
             self.shown = false;
             overlay::hide(self.hwnd);
             self.input = Input::default();
+            self.last_ime_rect = None;
         }
     }
 
@@ -452,8 +455,20 @@ impl Panel {
                 true
             }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) => {
-                self.input.keys.push(KeyIn::Text(text.clone()));
+                self.input.clear_preedit();
+                if !text.is_empty() {
+                    self.input.keys.push(KeyIn::Text(text.clone()));
+                }
                 true
+            }
+            WindowEvent::Ime(winit::event::Ime::Preedit(text, cursor)) => {
+                self.input.set_preedit(text.clone(), *cursor);
+                true
+            }
+            WindowEvent::Ime(winit::event::Ime::Disabled) | WindowEvent::Focused(false) => {
+                let had = !self.input.preedit.is_empty();
+                self.input.clear_preedit();
+                had
             }
             WindowEvent::KeyboardInput { .. } => match key {
                 Some(k) => {
@@ -507,6 +522,14 @@ impl Panel {
             out.wake = if ui.input.acted() { Some(0.0) } else { ui.wake };
             out.icons = std::mem::take(&mut ui.icons);
             out.pictures = std::mem::take(&mut ui.pictures);
+        }
+        if let Some([x, y, w, h]) = self.input.ime_rect {
+            let (sx, sy) = (self.sx(), self.scale);
+            let rect = [(x as f64 * sx).round() as i32, (y as f64 * sy).round() as i32, (w as f64 * sx).round().max(1.0) as i32, (h as f64 * sy).round().max(1.0) as i32];
+            if self.last_ime_rect != Some(rect) {
+                self.last_ime_rect = Some(rect);
+                self.window.set_ime_cursor_area(PhysicalPosition::new(rect[0], rect[1]), PhysicalSize::new(rect[2] as u32, rect[3] as u32));
+            }
         }
         self.input.end_frame();
         out.icons = out.icons.iter().filter_map(|k| self.icons.ask(k)).collect();

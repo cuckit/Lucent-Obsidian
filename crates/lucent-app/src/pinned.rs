@@ -772,6 +772,7 @@ impl Pinned {
             WindowEvent::Focused(false) => {
                 self.keys_page = None;
                 self.panel.input.keys.clear();
+                self.panel.input.clear_preedit();
                 self.sync_keyboard();
             }
             _ => {}
@@ -790,6 +791,30 @@ impl Pinned {
         }
     }
 
+    /// IME composition / commit for the card's text field (Windows Vietnamese Telex/VNI, CJK).
+    pub fn ime(&mut self, ime: &winit::event::Ime) {
+        match ime {
+            winit::event::Ime::Commit(text) if self.typing => {
+                self.panel.input.clear_preedit();
+                if !text.is_empty() {
+                    self.panel.input.keys.push(widgets::ui::KeyIn::Text(text.clone()));
+                }
+                self.panel.redraw();
+            }
+            winit::event::Ime::Preedit(text, cursor) if self.typing => {
+                self.panel.input.set_preedit(text.clone(), *cursor);
+                self.panel.redraw();
+            }
+            winit::event::Ime::Disabled => {
+                if !self.panel.input.preedit.is_empty() {
+                    self.panel.input.clear_preedit();
+                    self.panel.redraw();
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// The window takes the keyboard while the page clicked last has a text field: without it the keys went to the window
     /// behind, which beeps at each one (#178). Never over a game: activating this window would push it out of the way.
     fn sync_keyboard(&mut self) {
@@ -801,6 +826,9 @@ impl Pinned {
         let on = widget.is_some_and(|w| w.wants_focus());
         if on != self.typing && !(on && crate::overlay::game_screen().is_some()) {
             self.typing = on;
+            if !on {
+                self.panel.input.clear_preedit();
+            }
             crate::overlay::set_focusable(self.panel.hwnd, on);
             self.panel.redraw();
         }

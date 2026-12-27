@@ -28,7 +28,7 @@ const PAD: f32 = 32.0;
 const TILE_R: f32 = 16.0;
 const STEPS: usize = 6;
 /// `LANGUAGE_ORDER` in SetupWizard.tsx.
-const LANGS: [Lang; 17] = [Lang::En, Lang::Fr, Lang::Es, Lang::Pt, Lang::De, Lang::Nl, Lang::Pl, Lang::It, Lang::Ru, Lang::Uk, Lang::Tr, Lang::Ar, Lang::Fa, Lang::He, Lang::Ja, Lang::Ko, Lang::Zh];
+const LANGS: [Lang; 18] = [Lang::En, Lang::Fr, Lang::Es, Lang::Pt, Lang::De, Lang::Nl, Lang::Pl, Lang::It, Lang::Ru, Lang::Uk, Lang::Tr, Lang::Ar, Lang::Fa, Lang::He, Lang::Ja, Lang::Ko, Lang::Zh, Lang::Vi];
 /// The Lucent colour themes (`APP_ICON_THEMES` but black).
 const THEMES: [&str; 9] = ["beige", "obsidian", "cobalt", "purple", "teal", "frost", "rose", "orange", "cerulean"];
 /// The glass looks offered after the colours: (Settings style id, name, theme drawn on the swatch).
@@ -310,6 +310,7 @@ fn native_name(l: Lang) -> &'static str {
         Lang::Fa => "فارسی",
         Lang::Pl => "Polski",
         Lang::He => "עברית",
+        Lang::Vi => "Tiếng Việt",
     }
 }
 
@@ -504,7 +505,7 @@ mod tests {
         let mut codes: Vec<&str> = LANGS.iter().map(|l| l.code()).collect();
         codes.sort_unstable();
         codes.dedup();
-        assert_eq!(codes.len(), 17);
+        assert_eq!(codes.len(), 18);
         assert!(THEMES.iter().all(|id| theme::theme(id, "#0A84FF").icon_theme));
     }
 }
