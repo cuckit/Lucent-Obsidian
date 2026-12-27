@@ -82,19 +82,25 @@ impl Entry {
     }
 }
 
-/// Lowercase and strip the accents found in French / European app names ("Éditeur" ~ "editeur").
+/// Lowercase and strip accents found in European / Vietnamese app names ("Éditeur" ~ "editeur", "Đồng hồ" ~ "dong ho").
 pub fn fold(text: &str) -> String {
     text.chars()
         .flat_map(|c| c.to_lowercase())
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
         .map(|c| match c {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ă'
+            | 'ạ' | 'ả' | 'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => 'a',
             'ç' => 'c',
-            'è' | 'é' | 'ê' | 'ë' => 'e',
-            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'đ' => 'd',
+            'è' | 'é' | 'ê' | 'ë'
+            | 'ẹ' | 'ẻ' | 'ẽ' | 'ế' | 'ề' | 'ể' | 'ễ' | 'ệ' => 'e',
+            'ì' | 'í' | 'î' | 'ï' | 'ỉ' | 'ị' => 'i',
             'ñ' => 'n',
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
-            'ù' | 'ú' | 'û' | 'ü' => 'u',
-            'ý' | 'ÿ' => 'y',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ơ'
+            | 'ọ' | 'ỏ' | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ' | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' | 'ư'
+            | 'ụ' | 'ủ' | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' => 'u',
+            'ý' | 'ÿ' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' => 'y',
             c => c,
         })
         .collect()
