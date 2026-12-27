@@ -606,8 +606,11 @@ impl DockWidget for Notes {
         }
         self.scroll = self.scroll.clamp(0.0, max_scroll);
         let (scroll, sel) = (self.scroll, self.caret.selection());
+        let preedit = ui.input.preedit.clone();
+        let preedit_cursor = ui.input.preedit_cursor;
+        let mut ime_rect = None;
         ui.clipped(inner, |ui| {
-            if body.is_empty() {
+            if body.is_empty() && preedit.is_empty() {
                 ui.label(cx.t("notes.placeholder"), size, 400, inner[0], inner[2], inner[1] + lh / 2.0, Align::Start, faint);
             }
             let x_at = |ui: &mut Ui, l: &str, i: usize| {
@@ -620,6 +623,22 @@ impl DockWidget for Notes {
                     continue;
                 }
                 let (s, n) = (starts[i], l.chars().count());
+                if i == cl && !preedit.is_empty() {
+                    let col = (at - s).min(n);
+                    let composed = format!("{}{}{}", &l[..super::caret::byte(l, col)], preedit, &l[super::caret::byte(l, col)..]);
+                    let pre_chars = preedit.chars().count();
+                    let cur_in_pre = preedit_cursor.map_or(pre_chars, |(_, end)| super::ui::byte_to_char_pos(&preedit, end));
+                    ui.label(&composed, size, 400, inner[0], inner[2], cy, Align::Start, text_c);
+                    let px0 = x_at(ui, &composed, col);
+                    let px1 = x_at(ui, &composed, col + pre_chars);
+                    let u_left = px0.min(px1);
+                    let u_w = (px1 - px0).abs().max(2.0);
+                    ui.quad(Quad::new(u_left, cy + size * 0.56, u_w, 1.5, with(accent, 0.85)));
+                    let x = super::ui::caret_x(x_at(ui, &composed, col + cur_in_pre), inner[0], inner[2]);
+                    ui.quad(Quad::new(x, cy - crate::widgets::ls(7.5), 1.5, 15.0, accent));
+                    ime_rect = Some([super::ui::caret_x(u_left, inner[0], inner[2]), cy - lh / 2.0, u_w.min(inner[2]), lh]);
+                    continue;
+                }
                 if let Some((a, b)) = sel.filter(|&(a, b)| a <= s + n && b >= s) {
                     let (xa, xb) = (x_at(ui, l, a.max(s) - s), x_at(ui, l, b.min(s + n) - s));
                     // A selected line break shows as a little extra width.
@@ -630,9 +649,11 @@ impl DockWidget for Notes {
                 if i == cl {
                     let x = super::ui::caret_x(x_at(ui, l, at - s), inner[0], inner[2]);
                     ui.quad(Quad::new(x, cy - crate::widgets::ls(7.5), 1.5, 15.0, accent));
+                    ime_rect = Some([x, cy - lh / 2.0, 2.0, lh]);
                 }
             }
         });
+        ui.input.ime_rect = ime_rect;
         24.0 + 220.0
     }
 }

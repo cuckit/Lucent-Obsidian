@@ -41,11 +41,11 @@ impl Cmd {
 }
 
 const ACTIONS: &[(Cmd, &str, char, &[&str])] = &[
-    (Cmd::Power(PowerAction::Lock), "sysmenu.lock", '\u{E72E}', &["lock", "verrouiller", "bloquear", "sperren", "kilitle", "blocca", "vergrendelen"]),
-    (Cmd::Power(PowerAction::Sleep), "sysmenu.sleep", glyph::MOON, &["sleep", "veille", "suspend", "suspendre", "energiesparen", "uyku", "slaapstand"]),
-    (Cmd::Power(PowerAction::Restart), "sysmenu.restart", glyph::REFRESH, &["restart", "reboot", "redémarrer", "reiniciar", "neu starten", "riavvia", "opnieuw opstarten", "herstarten"]),
-    (Cmd::Power(PowerAction::Shutdown), "sysmenu.shutdown", glyph::POWER, &["shutdown", "shut down", "power off", "éteindre", "arrêter", "apagar", "herunterfahren", "spegni", "afsluiten", "uitschakelen"]),
-    (Cmd::NewDesktop, "palette.newDesktop", glyph::DESKTOPS, &["new desktop", "nouveau bureau", "virtual desktop", "bureau virtuel", "nuevo escritorio", "nieuw bureaublad"]),
+    (Cmd::Power(PowerAction::Lock), "sysmenu.lock", '\u{E72E}', &["lock", "verrouiller", "bloquear", "sperren", "kilitle", "blocca", "vergrendelen", "khóa", "khóa máy"]),
+    (Cmd::Power(PowerAction::Sleep), "sysmenu.sleep", glyph::MOON, &["sleep", "veille", "suspend", "suspendre", "energiesparen", "uyku", "slaapstand", "ngủ"]),
+    (Cmd::Power(PowerAction::Restart), "sysmenu.restart", glyph::REFRESH, &["restart", "reboot", "redémarrer", "reiniciar", "neu starten", "riavvia", "opnieuw opstarten", "herstarten", "khởi động lại"]),
+    (Cmd::Power(PowerAction::Shutdown), "sysmenu.shutdown", glyph::POWER, &["shutdown", "shut down", "power off", "éteindre", "arrêter", "apagar", "herunterfahren", "spegni", "afsluiten", "uitschakelen", "tắt máy"]),
+    (Cmd::NewDesktop, "palette.newDesktop", glyph::DESKTOPS, &["new desktop", "nouveau bureau", "virtual desktop", "bureau virtuel", "nuevo escritorio", "nieuw bureaublad", "màn hình ảo"]),
 ];
 
 /// A command word matches from 3 letters on, either way round (« redém » and « redémarrer maintenant »).

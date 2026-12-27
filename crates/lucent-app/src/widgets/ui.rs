@@ -186,6 +186,11 @@ pub struct Input {
     /// Wheel lines since the last frame (+ = away from the user).
     pub wheel: f32,
     pub keys: Vec<KeyIn>,
+    /// Active IME composition text (e.g. Windows Vietnamese Telex/VNI or CJK preedit) and UTF-8 byte cursor range.
+    pub preedit: String,
+    pub preedit_cursor: Option<(usize, usize)>,
+    /// Focused text caret / composition rect `[x, y, w, h]` in window CSS px, for `Window::set_ime_cursor_area`.
+    pub ime_rect: Option<[f32; 4]>,
     /// The control holding the pointer (slider drag), by id.
     pub active: Option<u64>,
     /// The press held by `active` has moved: a drag, no longer a click.
@@ -229,11 +234,22 @@ impl Input {
         self.release.is_some() || self.kb_activate || !self.keys.is_empty()
     }
 
+    pub fn set_preedit(&mut self, text: String, cursor: Option<(usize, usize)>) {
+        self.preedit = text;
+        self.preedit_cursor = cursor;
+    }
+
+    pub fn clear_preedit(&mut self) {
+        self.preedit.clear();
+        self.preedit_cursor = None;
+    }
+
     pub fn end_frame(&mut self) {
         self.press = None;
         self.release = None;
         self.wheel = 0.0;
         self.keys.clear();
+        self.ime_rect = None;
         self.kb_activate = false;
         self.kb_step = 0.0;
         if !self.down {
@@ -1305,8 +1321,42 @@ impl<'a> Ui<'a> {
             }
             caret.point(lo, drag);
         }
-        let l = left(self, caret.at);
+        let preedit = self.input.preedit.clone();
+        let preedit_cursor = self.input.preedit_cursor;
         let h = (size * 1.3).min(r[3]);
+        if !preedit.is_empty() {
+            let (sel_a, sel_b) = caret.selection().unwrap_or((caret.at, caret.at));
+            let display = format!("{}{}{}", &text[..caret::byte(text, sel_a)], preedit, &text[caret::byte(text, sel_b)..]);
+            let pre_chars = preedit.chars().count();
+            let cursor_in_pre = preedit_cursor.map_or(pre_chars, |(_, end)| byte_to_char_pos(&preedit, end));
+            let visual_caret = sel_a + cursor_in_pre;
+            let rtl_pre = caret::is_rtl(&display);
+            let full_pre = self.measure(&display, size, 400);
+            let off_pre = |ui: &mut Ui, i: usize| if i == 0 { 0.0 } else { ui.measure(&display[..caret::byte(&display, i)], size, 400) };
+            let l_pre = if full_pre <= r[2] {
+                if self.rtl() { r[0] + r[2] - full_pre } else { r[0] }
+            } else {
+                let scroll = (off_pre(self, visual_caret) - r[2] + 2.0).max(0.0);
+                if rtl_pre { r[0] + r[2] + scroll - full_pre } else { r[0] - scroll }
+            };
+            let x_of_pre = |ui: &mut Ui, l: f32, i: usize| if rtl_pre { l + full_pre - off_pre(ui, i) } else { l + off_pre(ui, i) };
+            let mut ime_box = None;
+            self.clipped(r, |ui| {
+                ui.text(&display, size, 400, l_pre, cy, text_c);
+                let px0 = x_of_pre(ui, l_pre, sel_a);
+                let px1 = x_of_pre(ui, l_pre, sel_a + pre_chars);
+                let u_left = px0.min(px1);
+                let u_w = (px1 - px0).abs().max(2.0);
+                ui.quad(Quad::new(u_left, cy + size * 0.56, u_w, 1.5, with_alpha(accent, 0.85)));
+                let x = caret_x(x_of_pre(ui, l_pre, visual_caret), r[0], r[2]);
+                ui.quad(Quad::new(x, cy - size * 0.6, 1.5, size * 1.2, accent));
+                ime_box = Some([caret_x(u_left, r[0], r[2]), cy - h / 2.0, u_w.min(r[2]), h]);
+            });
+            self.input.ime_rect = ime_box;
+            return;
+        }
+        let l = left(self, caret.at);
+        let mut ime_box = None;
         self.clipped(r, |ui| {
             if let Some((a, b)) = caret.selection() {
                 let (xa, xb) = (x_of(ui, l, a), x_of(ui, l, b));
@@ -1319,8 +1369,19 @@ impl<'a> Ui<'a> {
             }
             let x = caret_x(x_of(ui, l, caret.at), r[0], r[2]);
             ui.quad(Quad::new(x, cy - size * 0.6, 1.5, size * 1.2, accent));
+            ime_box = Some([x, cy - h / 2.0, 2.0, h]);
         });
+        self.input.ime_rect = ime_box;
     }
+}
+
+/// Convert a UTF-8 byte offset (from `Ime::Preedit`) to a char index safely, clamping to a char boundary.
+pub(crate) fn byte_to_char_pos(s: &str, byte_idx: usize) -> usize {
+    let mut b = byte_idx.min(s.len());
+    while b > 0 && !s.is_char_boundary(b) {
+        b -= 1;
+    }
+    s[..b].chars().count()
 }
 
 /// A caret kept inside its field. Not `clamp`: a card's first frame can be too narrow for its view, the field's width
@@ -1337,6 +1398,16 @@ mod caret_bounds {
         assert_eq!(super::caret_x(50.0, 10.0, 100.0), 50.0);
         assert_eq!(super::caret_x(500.0, 10.0, 100.0), 108.5);
         assert_eq!(super::caret_x(0.0, 10.0, 100.0), 10.0);
+    }
+
+    #[test]
+    fn vietnamese_ime_preedit_byte_offsets_map_to_char_indices() {
+        let s = "Tiếng Việt";
+        assert_eq!(super::byte_to_char_pos(s, 0), 0);
+        assert_eq!(super::byte_to_char_pos(s, s.len()), s.chars().count());
+        // Mid-character byte offset snaps safely to a char boundary without panicking.
+        assert_eq!(super::byte_to_char_pos("ế", 1), 0);
+        assert_eq!(super::byte_to_char_pos("ế", 3), 1);
     }
 }
 

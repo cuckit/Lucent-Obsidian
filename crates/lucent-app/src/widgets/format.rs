@@ -28,12 +28,13 @@ pub fn locale(lang: Lang) -> &'static str {
         Lang::Fa => "fa-IR",
         Lang::Pl => "pl-PL",
         Lang::He => "he-IL",
+        Lang::Vi => "vi-VN",
     }
 }
 
 /// Languages that write `3,5` rather than `3.5`.
 fn comma(lang: Lang) -> bool {
-    matches!(lang, Lang::Fr | Lang::Es | Lang::De | Lang::Tr | Lang::Pt | Lang::It | Lang::Ru | Lang::Uk | Lang::Nl | Lang::Pl)
+    matches!(lang, Lang::Fr | Lang::Es | Lang::De | Lang::Tr | Lang::Pt | Lang::It | Lang::Ru | Lang::Uk | Lang::Nl | Lang::Pl | Lang::Vi)
 }
 
 /// `v` with exactly `digits` decimals, locale separator.
@@ -92,6 +93,7 @@ fn time_units(lang: Lang) -> (&'static str, &'static str, &'static str, bool) {
         Lang::Ja => ("時間", "分", "秒", false),
         Lang::Ko => ("시간", "분", "초", false),
         Lang::Zh => ("小时", "分", "秒", false),
+        Lang::Vi => ("g", "p", "s", false),
         _ => ("h", "m", "s", false),
     }
 }
@@ -118,7 +120,7 @@ pub fn int(lang: Lang, v: f64) -> String {
     let sep = match lang {
         Lang::Fr => "\u{202F}",
         Lang::Ru | Lang::Uk | Lang::Pl => "\u{00A0}",
-        Lang::De | Lang::Es | Lang::It | Lang::Pt | Lang::Nl | Lang::Tr => ".",
+        Lang::De | Lang::Es | Lang::It | Lang::Pt | Lang::Nl | Lang::Tr | Lang::Vi => ".",
         _ => ",",
     };
     let mut out = String::new();
@@ -164,6 +166,7 @@ pub fn money(lang: Lang, v: f64, currency: &str, compact: bool) -> String {
         "BRL" => "R$",
         "TRY" => "₺",
         "RUB" => "₽",
+        "VND" => "₫",
         _ => code.as_str(),
     };
     let body = if compact && v.abs() >= 10_000.0 {
@@ -237,7 +240,7 @@ pub fn reset_in(lang: Lang, secs: f64) -> String {
 
 /// `formatHour`: "16h" (French, 24 h) / "4pm".
 pub fn hour(lang: Lang, time_format: &str, h: u32) -> String {
-    let h24 = time_format == "24h" || (time_format != "12h" && lang == Lang::Fr);
+    let h24 = time_format == "24h" || (time_format != "12h" && matches!(lang, Lang::Fr | Lang::Vi));
     if h24 {
         format!("{h}h")
     } else {
@@ -273,9 +276,9 @@ pub fn month_day(lang: Lang, d: NaiveDate) -> String {
     }
 }
 
-/// `firstDayOfWeek` as days from Monday: Monday in French, Sunday otherwise (as the WebView).
+/// `firstDayOfWeek` as days from Monday: Monday in French & Vietnamese, Sunday otherwise (as the WebView).
 pub fn first_weekday(lang: Lang) -> u32 {
-    if lang == Lang::Fr { 0 } else { 6 }
+    if matches!(lang, Lang::Fr | Lang::Vi) { 0 } else { 6 }
 }
 
 /// `formatRelativeDay`: "today" / "tomorrow" / "on Thursday".
@@ -337,9 +340,9 @@ pub fn time_with_seconds(lang: Lang, time_format: &str, t: &(impl Timelike + Dat
 fn format_time(lang: Lang, time_format: &str, t: &(impl Timelike + Datelike), show_seconds: bool) -> String {
     let st = system_time(t, t);
     let picture = match (time_format, lang, show_seconds) {
-        ("24h", _, false) | ("auto", Lang::Fr, false) => Some("HH:mm"),
+        ("24h", _, false) | ("auto", Lang::Fr | Lang::Vi, false) => Some("HH:mm"),
         ("12h", _, false) => Some("h:mm tt"),
-        ("24h", _, true) | ("auto", Lang::Fr, true) => Some("HH:mm:ss"),
+        ("24h", _, true) | ("auto", Lang::Fr | Lang::Vi, true) => Some("HH:mm:ss"),
         ("12h", _, true) => Some("h:mm:ss tt"),
         _ => None,
     };
@@ -457,7 +460,7 @@ fn ordered(lang: Lang, d: NaiveDate, wd: String, mo: String) -> String {
         Lang::Ja | Lang::Zh => format!("{m}月{day}日{wd}"),
         Lang::Ko => format!("{m}월 {day}일 {wd}"),
         Lang::Ar => format!("{wd}، {day} {mo}"),
-        Lang::He => format!("{wd}, {day} {mo}"),
+        Lang::He | Lang::Vi => format!("{wd}, {day} {mo}"),
         _ => format!("{wd} {day} {mo}"),
     }
 }
@@ -512,6 +515,10 @@ mod tests {
         assert_eq!(reset_in(Lang::Ru, 76.0 * 3600.0), "3 дн. 4 ч");
         assert_eq!(hour(Lang::En, "auto", 16), "4pm");
         assert_eq!(hour(Lang::Fr, "auto", 16), "16h");
+        assert_eq!(hour(Lang::Vi, "auto", 16), "16h");
+        assert_eq!(money(Lang::Vi, 50000.0, "VND", false), "50.000\u{00A0}₫");
+        assert_eq!(duration(Lang::Vi, 21900.0), "6g 5p");
+        assert_eq!(minutes_short(Lang::Vi, 5), "5 phút");
         assert_eq!(month_year(Lang::Fr, 2026, 11), "Novembre 2026");
     }
 
